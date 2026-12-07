@@ -1,17 +1,74 @@
-import {run,pockets,thresholds} from './cee.js';import {cls} from './legacy-engine.js';
+import {runC2,pockets,thresholds} from './cee.js';import {cls} from './legacy-engine.js';
 const $=id=>document.getElementById(id),KEY='ruletero-s-plus-v1.0-session';let session=null,result=null;const text=(id,v)=>$(id).textContent=v;const node=(tag,value,cl)=>{let e=document.createElement(tag);e.textContent=value;if(cl)e.className=cl;return e};const put=(id,items)=>$(id).replaceChildren(...items);function save(){try{localStorage.setItem(KEY,JSON.stringify(session));$('status').hidden=true}catch(e){$('status').hidden=false;text('status','Error de guardado: exporte respaldo.')}}
 function validate(s){if(!s||!['US','EU'].includes(s.mode)||typeof s.machine!=='string'||!s.machine.trim()||!thresholds.includes(s.threshold)||!Array.isArray(s.hist)||s.hist.some(n=>!pockets(s.mode).includes(n)))throw Error('Respaldo inválido');return {mode:s.mode,machine:s.machine,threshold:s.threshold,hist:s.hist.slice()}}
-function init(){ $('setup').hidden=!!session;$('work').hidden=!session;if(!session)return;$('view').value=String(session.threshold);let ns=pockets(session.mode),keys=[];let zeros=ns.filter(n=>n==='0'||n==='00');for(let n of [...zeros,...Array.from({length:12},(_,i)=>[String(i*3+1),String(i*3+2),String(i*3+3)]).flat()]){let b=node('button',n,cls(n));if(n==='0'&&session.mode==='EU')b.style.gridColumn='span 3';if(n==='0'&&session.mode==='US')b.style.gridColumn='span 1';if(n==='00')b.style.gridColumn='span 2';b.dataset.number=n;b.onclick=()=>{session.hist.push(n);render()};keys.push(b)}put('keys',keys);buildOutside();render()}
-function render(){result=run(session.hist,session.mode,session.threshold);let snap=result.photographs.find(p=>p.threshold===session.threshold);text('session',session.machine+' · '+session.mode+' · '+session.hist.length+' giros');text('summary',`${snap.alerts.length} grupos excepcionales · ${snap.convergence.length} convergencias`);put('alerts',snap.alerts.map(g=>node('div',`${g.family} ${g.id}: ${g.nums.join('–')} · ${g.n} giros · ${(100*g.prob).toFixed(3)}%`)));put('convergence',snap.convergence.map(c=>node('span',`${c.number} (${c.families.length})`,'chip')));renderHistory();renderChips();$('undo').disabled=!session.hist.length;let l=result.combined;put('ledger',[['Saldo',l.net],['Volumen',l.volume],['Caída máx.',l.dd],['Exposición máx.',l.maxExposure]].map(([a,b])=>{let d=node('div','');d.append(node('b',b),node('small',a));return d}));let legacy=result.legacy;put('engines',[...legacy.stats.map(s=>node('div',`${s.w}: ${s.h}/${s.n} aciertos históricos`)),node('small',session.mode==='EU'?'E007 original conserva prior americano; referencia no recalibrada. Sectores físicos originales no aplican a EU.':'E007 y sectores físicos: referencias originales. Sectores no sumados al saldo general.'),node('div',`C1: ${legacy.bets} operaciones, ${legacy.exhaust} agotamientos`),node('div',`CEE: ${result.ledgers.map((l,i)=>`${Math.round(thresholds[i]*100)}%: ${l.operations} operaciones / ${l.exhausted} agotamientos`).join(' · ')}`)]);let last=result.rows.filter(r=>r.giro===session.hist.length&&r.threshold===session.threshold).at(0);put('ops',last?last.operations.map(o=>node('div',`CEE · ${o.group} · paso ${o.step} · unidad ${o.stake} · ${o.hit?'acierto':'fallo'} · Δ ${o.delta}`)):[]);save()}
-// Presentation only: history stays in original chronological order in session.hist.
-function historyPages(values,cols){const pages=[];for(let i=0;i<values.length;i+=2*cols)pages.push([values.slice(i,i+cols),values.slice(i+cols,i+2*cols)]);return pages;}
-let historyWidth=0;
-function renderHistory(reset=true){const h=$('history'),width=h.clientWidth;if(!width)return;historyWidth=width;const cols=Math.max(1,Math.floor((width+4)/36)),old=h.scrollLeft;let first=true;const pages=historyPages(session.hist.slice().reverse(),cols).map(rows=>{let page=node('div','','history-page');for(const values of rows){let row=node('div','','history-row');for(const n of values){let e=node('span',n,cls(n));if(first){e.classList.add('latest');first=false}row.append(e)}page.append(row)}return page});put('history',pages);h.scrollLeft=reset?0:old;}
-function buildOutside(){const entries=[['C1','Col 1',2],['C2','Col 2',2],['C3','Col 3',2],['D1','1ª doc.',2],['D2','2ª doc.',2],['D3','3ª doc.',2],['Falta','1–18',1],['Par','Par',1],['Rojo','Rojo',1],['Negro','Negro',1],['Impar','Impar',1],['Pasa','19–36',1]];put('outside',entries.map(([id,label,w])=>{const e=node('div',label,(w===2?'wide ':'')+(['Rojo','Negro'].includes(id)?(id==='Rojo'?'red':'black') :''));e.dataset.group=id;return e}))}
-function renderChips(){if(!session||!result)return;const board=$('tableboard'),br=board.getBoundingClientRect();if(!br.width)return;const keys=new Map([...$('keys').children].map(e=>[e.dataset.number,e.getBoundingClientRect()])),outside=new Map([...$('outside').children].map(e=>[e.dataset.group,e.getBoundingClientRect()]));const ops=result.pending.find(p=>p.threshold===session.threshold).operations.slice();const c=result.legacy.next;if(c.g&&c.stake){let nums=Array.from({length:6},(_,i)=>String((c.g-1)*6+i+1));ops.push({group:'S'+nums[0],family:'Seisenas',nums,stake:c.stake,step:c.step,motor:'C1'})}
-const points=new Map();for(const o of ops.flatMap(o=>o.family==='Sectores'?o.nums.map(n=>({...o,group:o.group+' / '+n,family:'Plenos',nums:[n],stake:o.unit})): [o])){let r=o.nums.map(n=>keys.get(n)).filter(Boolean);let x,y;if(outside.has(o.group)&&o.motor==='CEE'){let a=outside.get(o.group);x=(a.left+a.right)/2;y=(a.top+a.bottom)/2;}else if(r.length){let l=Math.min(...r.map(a=>a.left)),rr=Math.max(...r.map(a=>a.right)),t=Math.min(...r.map(a=>a.top)),b=Math.max(...r.map(a=>a.bottom));x=(l+rr)/2;y=(t+b)/2;if(o.family==='Calles'||o.family==='Seisenas'){x=l-6;y=(t+b)/2;}}else continue;let key=o.family+':'+o.nums.join(',');let v=points.get(key);if(!v){v={x,y,stake:0,motors:new Set(),labels:[]};points.set(key,v)}v.stake+=o.stake;v.motors.add(o.motor);v.labels.push(`${o.motor} ${o.group}: ${o.stake} u.`)}
-put('overlay',[...points.values()].map(v=>{let e=node('span',v.stake,'simchip '+(v.motors.size>1?'mix':v.motors.has('C1')?'c1':''));e.style.left=(v.x-br.left)+'px';e.style.top=(v.y-br.top)+'px';e.title=v.labels.join(' · ');return e}));put('pendingList',ops.length?ops.map(o=>node('div',`${o.motor} · ${o.family} ${o.group} · ${o.nums.join('–')} · ${o.stake} u. · paso ${o.step}`)):[]);}
-window.addEventListener('resize',()=>{if(session){renderHistory(false);renderChips()}});
-if(typeof ResizeObserver!=='undefined'){new ResizeObserver(()=>{if(session)renderChips()}).observe($('tableboard'));new ResizeObserver(()=>{if(session && $('history').clientWidth!==historyWidth)renderHistory(false)}).observe($('history'));}
+function init(){ $('setup').hidden=!!session;$('work').hidden=!session;if(!session)return;$('view').value=String(session.threshold);let ns=pockets(session.mode),keys=[];let zeros=ns.filter(n=>n==='0'||n==='00');for(let n of [...zeros,...Array.from({length:12},(_,i)=>[String(i*3+1),String(i*3+2),String(i*3+3)]).flat()]){let b=node('button',n,cls(n));if(n==='0'&&session.mode==='EU')b.style.gridColumn='span 3';if(n==='0'&&session.mode==='US')b.style.gridColumn='span 1';if(n==='00')b.style.gridColumn='span 2';b.dataset.number=n;b.onclick=()=>{session.hist.push(n);render()};keys.push(b)}put('keys',keys);render()}
+function render() {
+  result = runC2(session.hist, session.mode, session.threshold);
+  renderHistory();
+  renderChips();
+  $('undo').disabled = !session.hist.length;
+  const {ledger, rows, next} = result;
+  const numbers = next.map(({number}) => number);
+  text('pendingList', numbers.length
+    ? `Próximo giro · 1 ficha por pleno · ${numbers.join(' · ')} · Total: ${numbers.length}`
+    : 'Próximo giro · Pasar');
+  const metrics = [
+    ['Saldo', ledger.net], ['Fichas apostadas', ledger.volume],
+    ['Caída máx.', ledger.dd], ['Exposición máx.', ledger.maxExposure]
+  ];
+  put('ledger', metrics.map(([label, value]) => {
+    const item = node('div', '');
+    item.append(node('b', value), node('small', label));
+    return item;
+  }));
+  text('engines', `${session.machine} · ${session.mode} · ${rows.length} giros · ${ledger.bets} giros apostados · ${ledger.hits} aciertos`);
+  const last = rows.at(-1);
+  text('ops', last
+    ? `Giro ${last.giro} · salió ${last.actual} · ${last.exposure
+      ? `${last.hit ? 'Acierto' : 'Fallo'} · Δ ${last.delta} fichas`
+      : 'Pasó sin apuesta'}`
+    : '');
+  save();
+}
+
+function renderHistory() {
+  const history = $('history');
+  const chips = session.hist.slice().reverse().map((number, index) => {
+    const chip = node('span', number, cls(number));
+    if (index === 0) chip.classList.add('latest');
+    return chip;
+  });
+  put('history', chips);
+  history.scrollLeft = 0;
+}
+
+function renderChips() {
+  if (!session || !result) return;
+  const board = $('tableboard').getBoundingClientRect();
+  if (!board.width) return;
+  const keys = new Map([...$('keys').children].map(key => [key.dataset.number, key]));
+  put('overlay', result.next.map(({number, families}) => {
+    const rect = keys.get(number).getBoundingClientRect();
+    const chip = node('span', '1', 'simchip');
+    chip.style.left = (rect.left + rect.width / 2 - board.left) + 'px';
+    chip.style.top = (rect.top + rect.height / 2 - board.top) + 'px';
+    chip.title = `Pleno ${number} · ${families.join(' · ')}`;
+    return chip;
+  }));
+}
+
+window.addEventListener('resize', renderChips);
+if (typeof ResizeObserver !== 'undefined') {
+  new ResizeObserver(renderChips).observe($('tableboard'));
+}
 $('start').onclick=()=>{try{session=validate({mode:$('mode').value,machine:$('machine').value,threshold:+$('threshold').value,hist:[]});init()}catch(e){alert(e.message)}};$('view').onchange=()=>{session.threshold=+$('view').value;render()};$('undo').onclick=()=>{session.hist.pop();render()};$('reset').onclick=()=>{if(confirm('¿Nueva sesión? Exporte primero si desea conservar el registro.')){session=null;localStorage.removeItem(KEY);init()}};
-function download(name,data,mime){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type:mime}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}const csv=rows=>rows.map(r=>r.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\n');const name='RULETERO_S_PLUS_';$('csv').onclick=()=>download(name+'numeros.csv',csv([['giro','numero'],...session.hist.map((n,i)=>[i+1,n])]),'text/csv');$('json').onclick=()=>download(name+'respaldo.json',JSON.stringify({version:'S+ V1.0.5',...session,result},null,2),'application/json');$('tech').onclick=()=>download(name+'tecnico.csv',csv([['giro','umbral','motor','resultado','alertas_previas','convergencias_previas','operaciones','delta','exposicion','saldo'],...result.rows.map(r=>[r.giro,r.threshold,'CEE',r.actual,JSON.stringify(r.alerts),JSON.stringify(r.convergence),JSON.stringify(r.operations),r.delta,r.exposure,r.saldo]),...result.legacy.audit.map((r,i)=>[i+1,'','C1/W24/W36/E007',r.numero,'','',JSON.stringify(r),r.delta,r.stake,r.saldo]),...result.photographs.map(r=>[session.hist.length+1,r.threshold,'CEE_PENDIENTE','',JSON.stringify(r.alerts),JSON.stringify(r.convergence),'','','','']),...result.alertEvents.map(e=>[e.giroEmision,e.threshold,'CEE_SEGUIMIENTO',e.resultadoSiguiente,JSON.stringify({group:e.group,family:e.family,nums:e.nums,observaciones:e.observaciones,absence:e.absence,prob:e.prob}),'',JSON.stringify({primeraAparicion:e.primeraAparicion,seguimiento:e.seguimiento,censurado:e.censurado}),'','','']),...result.timeline.map(r=>[r.giro,session.threshold,'GENERAL',session.hist[r.giro-1],'','','',r.delta,r.exposure,r.saldo])]),'text/csv');$('import').onclick=()=>$('file').click();$('file').onchange=async()=>{try{const file=$('file').files[0];if(!file)return;let raw=await file.text();let next;if(file.name.toLowerCase().endsWith('.json'))next=validate(JSON.parse(raw));else{let lines=raw.trim().split(/\r?\n/);if(lines[0].replaceAll('"','')!=='giro,numero')throw Error('CSV no reconocido');let hist=lines.slice(1).map((l,i)=>{let [g,n]=l.replaceAll('"','').split(',');if(+g!==i+1)throw Error('Cronología inválida');return n});next=validate({...session,hist})}if(confirm('¿Reemplazar la sesión actual por el registro importado?')){session=next;init()}}catch(e){alert(e.message)}finally{$('file').value=''}};try{let raw=localStorage.getItem(KEY);if(raw)session=validate(JSON.parse(raw))}catch(e){console.warn(e)}init();if('serviceWorker'in navigator && (location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('./sw.js').catch(console.warn);
+function download(name,data,mime){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type:mime}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}const csv=rows=>rows.map(r=>r.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\n');const name='RULETERO_S_PLUS_';$('csv').onclick=()=>download(name+'numeros.csv',csv([['giro','numero'],...session.hist.map((n,i)=>[i+1,n])]),'text/csv');$('json').onclick=()=>download(name+'respaldo.json',JSON.stringify({version:'S+ V1.0.6',...session,result},null,2),'application/json');$('tech').onclick = () => download(name + 'tecnico.csv', csv([
+  ['giro', 'umbral', 'motor', 'resultado', 'plenos_previos', 'acierto', 'delta', 'exposicion', 'saldo'],
+  ...result.rows.map(row => [
+    row.giro, session.threshold, 'C2', row.actual, JSON.stringify(row.candidates),
+    row.exposure ? Number(row.hit) : '', row.delta, row.exposure, row.saldo
+  ]),
+  [session.hist.length + 1, session.threshold, 'C2_PENDIENTE', '',
+    JSON.stringify(result.next), '', '', result.next.length, '']
+]), 'text/csv');
+$('import').onclick=()=>$('file').click();$('file').onchange=async()=>{try{const file=$('file').files[0];if(!file)return;let raw=await file.text();let next;if(file.name.toLowerCase().endsWith('.json'))next=validate(JSON.parse(raw));else{let lines=raw.trim().split(/\r?\n/);if(lines[0].replaceAll('"','')!=='giro,numero')throw Error('CSV no reconocido');let hist=lines.slice(1).map((l,i)=>{let [g,n]=l.replaceAll('"','').split(',');if(+g!==i+1)throw Error('Cronología inválida');return n});next=validate({...session,hist})}if(confirm('¿Reemplazar la sesión actual por el registro importado?')){session=next;init()}}catch(e){alert(e.message)}finally{$('file').value=''}};try{let raw=localStorage.getItem(KEY);if(raw)session=validate(JSON.parse(raw))}catch(e){console.warn(e)}init();if('serviceWorker'in navigator && (location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('./sw.js').catch(console.warn);
