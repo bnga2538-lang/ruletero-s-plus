@@ -34,9 +34,9 @@ export function c2Candidates(operations, predictions) {
     for (const number of operation.nums) vote(number, 'CEE:' + operation.family);
   }
   predictions.forEach((group, index) => {
-    if (!group) return;
+    if (!group || index < 2) return;
     for (let offset = 1; offset <= 6; offset++) {
-      vote(String(6 * (group - 1) + offset), index < 2 ? 'W' : 'E007');
+      vote(String(6 * (group - 1) + offset), 'E007');
     }
   });
   return [...votes]
