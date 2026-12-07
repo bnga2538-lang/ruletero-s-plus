@@ -45,16 +45,33 @@ export function c2Candidates(operations, predictions) {
     .sort((a, b) => Number(a.number) - Number(b.number) || a.number.length - b.number.length);
 }
 
+export const plenoScale = Object.freeze([1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,3,3,3,3,3,3,4,4,4,4,4,4,4,4,4,5,5,5,5,5,5,5]);
+
 export function runC2(history, mode, threshold) {
   const reference = run(history, mode, threshold);
   const ledger = {net: 0, volume: 0, bets: 0, hits: 0, peak: 0, dd: 0, maxExposure: 0};
   const rows = [];
+  const cycles = new Map();
+  function activeBets(signals) {
+    for (const signal of signals) {
+      if (!cycles.has(signal.number)) cycles.set(signal.number, {...signal, step: 1});
+    }
+    return [...cycles.values()]
+      .filter(({step}) => step <= plenoScale.length)
+      .sort((a, b) => Number(a.number) - Number(b.number) || a.number.length - b.number.length)
+      .map(bet => ({...bet, unit: plenoScale[bet.step - 1]}));
+  }
   for (const row of reference.rows) {
     if (row.threshold !== threshold) continue;
-    const candidates = c2Candidates(row.operations, reference.legacy.audit[row.giro - 1].p);
-    const exposure = candidates.length;
-    const hit = candidates.some(({number}) => number === row.actual);
-    const delta = (hit ? 36 : 0) - exposure;
+    const candidates = activeBets(c2Candidates(row.operations, reference.legacy.audit[row.giro - 1].p));
+    const exposure = candidates.reduce((total, bet) => total + bet.unit, 0);
+    const winner = candidates.find(({number}) => number === row.actual);
+    const hit = Boolean(winner);
+    const delta = 36 * (winner?.unit ?? 0) - exposure;
+    cycles.delete(row.actual);
+    for (const bet of candidates) {
+      if (bet.number !== row.actual) cycles.get(bet.number).step++;
+    }
     ledger.net += delta;
     ledger.volume += exposure;
     ledger.bets += Number(exposure > 0);
@@ -65,6 +82,6 @@ export function runC2(history, mode, threshold) {
     rows.push({giro: row.giro, actual: row.actual, candidates, exposure, hit, delta, saldo: ledger.net});
   }
   const nextSignals = reference.pending.find(entry => entry.threshold === threshold);
-  const next = c2Candidates(nextSignals.operations, reference.legacy.next.p);
+  const next = activeBets(c2Candidates(nextSignals.operations, reference.legacy.next.p));
   return {rows, ledger, next};
 }

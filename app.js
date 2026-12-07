@@ -8,9 +8,10 @@ function render() {
   renderChips();
   $('undo').disabled = !session.hist.length;
   const {ledger, rows, next} = result;
-  const numbers = next.map(({number}) => number);
-  text('pendingList', numbers.length
-    ? `Próximo giro · 1 ficha por pleno · ${numbers.join(' · ')} · Total: ${numbers.length}`
+  const total = next.reduce((sum, bet) => sum + bet.unit, 0);
+  const bets = next.map(({number, step, unit}) => `${number} (${unit} f., paso ${step}/71)`);
+  text('pendingList', bets.length
+    ? `Próximo giro · ${bets.join(' · ')} · Total: ${total} fichas`
     : 'Próximo giro · Pasar');
   const metrics = [
     ['Saldo', ledger.net], ['Fichas apostadas', ledger.volume],
@@ -47,12 +48,12 @@ function renderChips() {
   const board = $('tableboard').getBoundingClientRect();
   if (!board.width) return;
   const keys = new Map([...$('keys').children].map(key => [key.dataset.number, key]));
-  put('overlay', result.next.map(({number, families}) => {
+  put('overlay', result.next.map(({number, families, step, unit}) => {
     const rect = keys.get(number).getBoundingClientRect();
-    const chip = node('span', '1', 'simchip');
+    const chip = node('span', String(unit), 'simchip');
     chip.style.left = (rect.left + rect.width / 2 - board.left) + 'px';
     chip.style.top = (rect.top + rect.height / 2 - board.top) + 'px';
-    chip.title = `Pleno ${number} · ${families.join(' · ')}`;
+    chip.title = `Pleno ${number} · Paso ${step}/71 · Señales de entrada: ${families.join(' · ')}`;
     return chip;
   }));
 }
@@ -62,13 +63,13 @@ if (typeof ResizeObserver !== 'undefined') {
   new ResizeObserver(renderChips).observe($('tableboard'));
 }
 $('start').onclick=()=>{try{session=validate({mode:$('mode').value,machine:$('machine').value,threshold:+$('threshold').value,hist:[]});init()}catch(e){alert(e.message)}};$('view').onchange=()=>{session.threshold=+$('view').value;render()};$('undo').onclick=()=>{session.hist.pop();render()};$('reset').onclick=()=>{if(confirm('¿Nueva sesión? Exporte primero si desea conservar el registro.')){session=null;localStorage.removeItem(KEY);init()}};
-function download(name,data,mime){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type:mime}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}const csv=rows=>rows.map(r=>r.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\n');const name='RULETERO_S_PLUS_';$('csv').onclick=()=>download(name+'numeros.csv',csv([['giro','numero'],...session.hist.map((n,i)=>[i+1,n])]),'text/csv');$('json').onclick=()=>download(name+'respaldo.json',JSON.stringify({version:'S+ V1.0.6',...session,result},null,2),'application/json');$('tech').onclick = () => download(name + 'tecnico.csv', csv([
+function download(name,data,mime){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type:mime}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}const csv=rows=>rows.map(r=>r.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\n');const name='RULETERO_S_PLUS_';$('csv').onclick=()=>download(name+'numeros.csv',csv([['giro','numero'],...session.hist.map((n,i)=>[i+1,n])]),'text/csv');$('json').onclick=()=>download(name+'respaldo.json',JSON.stringify({version:'S+ V1.0.7',...session,result},null,2),'application/json');$('tech').onclick = () => download(name + 'tecnico.csv', csv([
   ['giro', 'umbral', 'motor', 'resultado', 'plenos_previos', 'acierto', 'delta', 'exposicion', 'saldo'],
   ...result.rows.map(row => [
     row.giro, session.threshold, 'C2', row.actual, JSON.stringify(row.candidates),
     row.exposure ? Number(row.hit) : '', row.delta, row.exposure, row.saldo
   ]),
   [session.hist.length + 1, session.threshold, 'C2_PENDIENTE', '',
-    JSON.stringify(result.next), '', '', result.next.length, '']
+    JSON.stringify(result.next), '', '', result.next.reduce((sum, bet) => sum + bet.unit, 0), '']
 ]), 'text/csv');
 $('import').onclick=()=>$('file').click();$('file').onchange=async()=>{try{const file=$('file').files[0];if(!file)return;let raw=await file.text();let next;if(file.name.toLowerCase().endsWith('.json'))next=validate(JSON.parse(raw));else{let lines=raw.trim().split(/\r?\n/);if(lines[0].replaceAll('"','')!=='giro,numero')throw Error('CSV no reconocido');let hist=lines.slice(1).map((l,i)=>{let [g,n]=l.replaceAll('"','').split(',');if(+g!==i+1)throw Error('Cronología inválida');return n});next=validate({...session,hist})}if(confirm('¿Reemplazar la sesión actual por el registro importado?')){session=next;init()}}catch(e){alert(e.message)}finally{$('file').value=''}};try{let raw=localStorage.getItem(KEY);if(raw)session=validate(JSON.parse(raw))}catch(e){console.warn(e)}init();if('serviceWorker'in navigator && (location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('./sw.js').catch(console.warn);
