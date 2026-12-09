@@ -1,129 +1,79 @@
-import {color, pockets, replay, wheelOrder, MAX_SPINS} from './ausencias.mjs';
-
-const $ = id => document.getElementById(id);
-const key = 'ruletero-s-plus-v1.1.2-session';
-let session = null;
-let entry = '';
-
-function node(tag, value, css) {
-  const element = document.createElement(tag);
-  element.textContent = value;
-  if (css) element.className = css;
-  return element;
-}
-
-function setSession(value) {
-  if (value) localStorage.setItem(key, JSON.stringify(value));
-  else localStorage.removeItem(key);
-  session = value;
-  entry = '';
-  render();
-}
-
-function load(value) {
-  const {machine, mode, hist} = value;
-  if (typeof machine !== 'string' || !machine.trim() || !['US', 'EU'].includes(mode)
-      || !Array.isArray(hist)) throw Error('Respaldo inválido');
-  const numbers = hist.map(String);
-  replay(numbers, mode);
-  return {version: 'S+ V1.1.2', machine: machine.trim(), mode, hist: numbers};
-}
+import {pockets, color as cls, replay} from './ausencias.mjs';
+const $=id=>document.getElementById(id),KEY='ruletero-s-plus-v1.1.2-session';let session=null,result=null;const text=(id,v)=>$(id).textContent=v;const node=(tag,value,cl)=>{let e=document.createElement(tag);e.textContent=value;if(cl)e.className=cl;return e};const put=(id,items)=>$(id).replaceChildren(...items);function save(){try{localStorage.setItem(KEY,JSON.stringify(session));$('status').hidden=true}catch(e){$('status').hidden=false;text('status','Error de guardado: exporte respaldo.')}}
+function validate(s){if(!s||!['US','EU'].includes(s.mode)||typeof s.machine!=='string'||!s.machine.trim()||!Array.isArray(s.hist)||s.hist.some(n=>!pockets(s.mode).includes(n)))throw Error('Respaldo inválido');return {mode:s.mode,machine:s.machine,hist:s.hist.slice()}}
+function init(){ $('setup').hidden=!!session;$('work').hidden=!session;if(!session)return;let ns=pockets(session.mode),keys=[];let zeros=ns.filter(n=>n==='0'||n==='00');for(let n of [...zeros,...Array.from({length:12},(_,i)=>[String(i*3+1),String(i*3+2),String(i*3+3)]).flat()]){let b=node('button',n,cls(n));if(n==='0'&&session.mode==='EU')b.style.gridColumn='span 3';if(n==='0'&&session.mode==='US')b.style.gridColumn='span 1';if(n==='00')b.style.gridColumn='span 2';b.dataset.number=n;b.onclick=()=>{session.hist.push(n);render()};keys.push(b)}put('keys',keys);render()}
+const exposure = bets => bets.reduce((sum, bet) => sum + bet.exposure, 0);
 
 function render() {
-  $('setup').hidden = !!session;
-  $('work').hidden = !session;
-  for (const id of ['undo', 'save', 'reset']) $(id).disabled = !session;
-  if (!session) return;
-  const {hist, mode, machine} = session;
-  const result = replay(hist, mode);
+  result = replay(session.hist, session.mode);
+  renderHistory();
+  renderChips();
+  $('undo').disabled = !session.hist.length;
+  const {rows, bets, net} = result;
+  const next = exposure(bets);
+  text('pendingList', next ? `Próximo giro · Total: ${next} fichas` : 'Próximo giro · Pasar');
+  const metrics = [
+    ['Caja simulada', 200 + net], ['Neto', net],
+    ['Giros', rows.length], ['Exposición', next]
+  ];
+  put('ledger', metrics.map(([label, value]) => {
+    const item = node('div', '');
+    item.append(node('b', value), node('small', label));
+    return item;
+  }));
+  text('engines', `${session.machine} · ${session.mode} · ${rows.filter(row => row.bets.length).length} giros apostados`);
+  const last = rows.at(-1);
+  const outcomes = [...(last?.closed ?? []), ...result.closed];
+  text('ops', last ? [
+    `Giro ${last.spin} · salió ${last.actual} · Δ ${last.delta} fichas`,
+    ...outcomes.map(item => `${item.id} · ${item.outcome}`)
+  ].join(' · ') : '');
+  save();
+}
+
+function renderHistory() {
+  const history = $('history');
+  const chips = session.hist.slice().reverse().map((number, index) => {
+    const chip = node('span', number, cls(number));
+    if (index === 0) chip.classList.add('latest');
+    return chip;
+  });
+  put('history', chips);
+  history.scrollLeft = 0;
+}
+
+function renderChips() {
+  if (!session || !result) return;
+  const board = $('tableboard').getBoundingClientRect();
+  if (!board.width) return;
+  const keys = new Map([...$('keys').children].map(key => [key.dataset.number, key]));
   const chips = new Map();
   for (const bet of result.bets) {
-    for (const n of bet.nums) chips.set(n, (chips.get(n) ?? 0) + bet.unit);
-  }
-  const order = wheelOrder[mode];
-  $('wheel').replaceChildren($('total'));
-  for (const [i, n] of order.entries()) {
-    const angle = 2 * Math.PI * i / order.length - Math.PI / 2;
-    const cell = node('div', n, 'pocket ' + color(n));
-    const amount = chips.get(n);
-    const radius = i % 2 ? 39 : 46;
-    cell.style.left = (50 + radius * Math.cos(angle)) + '%';
-    cell.style.top = (50 + radius * Math.sin(angle)) + '%';
-    if (amount) cell.append(node('b', amount));
-    cell.setAttribute('aria-label', amount ? n + ', ' + amount + ' fichas' : n);
-    $('wheel').append(cell);
-  }
-  const total = result.bets.reduce((sum, bet) => sum + bet.exposure, 0);
-  $('total').textContent = total ? total + ' fichas · giro ' + (hist.length + 1) : 'Sin aviso activo';
-  $('bets').replaceChildren(...result.bets.map(bet => node('li',
-    bet.family + ' · ' + bet.id + ' · ' + bet.unit + ' por número · giro ' + bet.step + '/' + MAX_SPINS)));
-  const outcomes = [...(result.rows.at(-1)?.closed ?? []), ...result.closed];
-  $('summary').textContent = [machine + ' · Neto simulado ' + result.net,
-    ...outcomes.map(item => item.id + ' ' + item.outcome.toLowerCase())].join(' · ');
-  $('history').replaceChildren(...hist.slice(-80).reverse().map(n => node('span', n, color(n))));
-  $('history').scrollLeft = 0;
-  $('undo').disabled = hist.length === 0;
-  const keys = ['1','2','3','4','5','6','7','8','9','0', ...(mode === 'US' ? ['00'] : []), '⌫', 'Enter'];
-  $('keys').replaceChildren(...keys.map(value => {
-    const button = node('button', value);
-    button.onclick = () => tap(value);
-    return button;
-  }));
-  $('entry').textContent = entry || 'Ingresa número';
-}
-
-function tap(value) {
-  $('status').textContent = '';
-  if (value === 'Enter') {
-    if (!pockets(session.mode).includes(entry)) {
-      $('status').textContent = 'Ingresa un número válido de esta rueda.';
-      return;
+    for (const number of bet.nums) {
+      if (!chips.has(number)) chips.set(number, {unit: 0, sources: []});
+      const chip = chips.get(number);
+      chip.unit += bet.unit;
+      chip.sources.push(`${bet.family} ${bet.id} · Paso ${bet.step} · ${bet.unit} fichas`);
     }
-    perform(() => setSession({...session, hist: [...session.hist, entry]}));
-    return;
   }
-  entry = value === '⌫' ? entry.slice(0, -1) :
-    value === '00' || entry.length === 2 ? value : entry + value;
-  $('entry').textContent = entry || 'Ingresa número';
+  put('overlay', [...chips].map(([number, {unit, sources}]) => {
+    const rect = keys.get(number).getBoundingClientRect();
+    const chip = node('span', String(unit), 'simchip');
+    chip.style.left = (rect.left + rect.width / 2 - board.left) + 'px';
+    chip.style.top = (rect.top + rect.height / 2 - board.top) + 'px';
+    chip.title = `Pleno ${number} · ${sources.join(' / ')}`;
+    return chip;
+  }));
 }
 
-function perform(action) {
-  try { action(); } catch (error) { $('status').textContent = error.message; }
+window.addEventListener('resize', renderChips);
+if (typeof ResizeObserver !== 'undefined') {
+  new ResizeObserver(renderChips).observe($('tableboard'));
 }
-
-$('start').onsubmit = event => {
-  event.preventDefault();
-  perform(() => setSession(load({mode: $('mode').value, machine: $('machine').value, hist: []})));
-};
-$('undo').onclick = () => perform(() => setSession({...session, hist: session.hist.slice(0, -1)}));
-$('reset').onclick = () => {
-  if (confirm('¿Cerrar esta sesión? Puedes guardar su respaldo antes.')) perform(() => setSession(null));
-};
-$('save').onclick = () => {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(session, null, 2)], {type: 'application/json'}));
-  const link = node('a', '');
-  link.href = url;
-  link.download = 'Ruletero_V112_respaldo.json';
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-};
-$('import').onclick = () => $('file').click();
-$('file').onchange = async event => {
-  const file = event.target.files[0];
-  if (!file) return;
-  try {
-    const restored = load(JSON.parse(await file.text()));
-    if (!session || confirm('¿Abrir este respaldo en lugar de la sesión actual?')) setSession(restored);
-    $('status').textContent = '';
-  } catch (error) {
-    $('status').textContent = error.message;
-  } finally {
-    event.target.value = '';
-  }
-};
-perform(() => {
-  const saved = localStorage.getItem(key);
-  if (saved) session = load(JSON.parse(saved));
-});
-render();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(console.error);
+$('start').onclick=()=>{try{session=validate({mode:$('mode').value,machine:$('machine').value,hist:[]});init()}catch(e){alert(e.message)}};$('undo').onclick=()=>{session.hist.pop();render()};$('reset').onclick=()=>{if(confirm('¿Nueva sesión? Exporte primero si desea conservar el registro.')){session=null;localStorage.removeItem(KEY);init()}};
+function download(name,data,mime){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type:mime}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}const csv=rows=>rows.map(r=>r.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\n');const name='RULETERO_S_PLUS_';$('csv').onclick=()=>download(name+'numeros.csv',csv([['giro','numero'],...session.hist.map((n,i)=>[i+1,n])]),'text/csv');$('json').onclick=()=>download(name+'respaldo.json',JSON.stringify({version:'S+ V1.1.2',...session,result},null,2),'application/json');$('tech').onclick = () => download(name + 'tecnico.csv', csv([
+  ['giro','resultado','propuestas','exposicion','delta','caja_simulada','cierres'],
+  ...result.rows.map(row => [row.spin, row.actual, JSON.stringify(row.bets),
+    exposure(row.bets), row.delta, 200 + row.net, JSON.stringify(row.closed)])
+]), 'text/csv');
+$('import').onclick=()=>$('file').click();$('file').onchange=async()=>{try{const file=$('file').files[0];if(!file)return;let raw=await file.text();let next;if(file.name.toLowerCase().endsWith('.json'))next=validate(JSON.parse(raw));else{let lines=raw.trim().split(/\r?\n/);if(lines[0].replaceAll('"','')!=='giro,numero')throw Error('CSV no reconocido');let hist=lines.slice(1).map((l,i)=>{let [g,n]=l.replaceAll('"','').split(',');if(+g!==i+1)throw Error('Cronología inválida');return n});next=validate({...session,hist})}if(confirm('¿Reemplazar la sesión actual por el registro importado?')){session=next;init()}}catch(e){alert(e.message)}finally{$('file').value=''}};try{let raw=localStorage.getItem(KEY);if(raw)session=validate(JSON.parse(raw))}catch(e){console.warn(e)}init();if('serviceWorker'in navigator && (location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('./sw.js').catch(console.warn);

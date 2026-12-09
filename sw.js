@@ -1,4 +1,4 @@
-const CACHE = 'ruletero-s-plus-v1.1.2-001';
+const CACHE = 'ruletero-s-plus-v1.1.2-002';
 const FILES = ['./', './index.html', './app.js', './ausencias.mjs',
   './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
