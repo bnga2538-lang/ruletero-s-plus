@@ -22,7 +22,15 @@ export const limits = Object.freeze({
 export const MAX_SPINS = 10;
 const MAX_UNIT = 59;
 
-export function replay(hist, mode) {
+export function validateLimits(values = limits) {
+  return Object.fromEntries(Object.entries(limits).map(([key, defaultValue]) => {
+    const value = values[key] ?? defaultValue;
+    if (!Number.isSafeInteger(value) || value < 1) throw Error('Umbral inválido: ' + key);
+    return [key, value];
+  }));
+}
+
+export function replay(hist, mode, settings = limits) {
   const valid = new Set(pockets(mode));
   if (!Array.isArray(hist) || hist.some(n => !valid.has(n))) throw Error('Giros inválidos para la rueda seleccionada');
   const groups = catalog(mode);
@@ -33,7 +41,7 @@ export function replay(hist, mode) {
     const bets = [], closed = [];
     for (const [index, group] of groups.entries()) {
       const state = states[index];
-      if (state.age === limits[group.family]) state.step = 1;
+      if (state.age === settings[group.family]) state.step = 1;
       if (!state.step) continue;
       const unit = Math.floor((state.losses + 10) / (36 - group.k)) + 1;
       if (unit > MAX_UNIT) {
