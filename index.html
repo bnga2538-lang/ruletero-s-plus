@@ -1,1 +1,71 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101820"><title>RULETERO S+ V1.1.1</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><style>*{box-sizing:border-box}body{margin:0;background:#101820;color:#edf4f7;font:15px system-ui}main{max-width:520px;margin:auto;padding:10px}h1{font-size:20px;margin:0}h2{font-size:16px}section,details{background:#1c2935;padding:10px;border-radius:9px;margin:8px 0}button,input,select{font:inherit;color:inherit;background:#263746;border:1px solid #526373;border-radius:6px;padding:9px;max-width:100%}label{display:block;margin:7px 0}input{width:100%}.muted,small{color:#b9c9d4}.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}.keys button{height:36px;font-weight:700;padding:0;font-size:18px}.red{background:#a82332!important}.black{background:#252b32!important}.green{background:#08764e!important}.marked{outline:2px solid #f9ca67;outline-offset:-3px}.history{display:flex;align-items:center;gap:4px;flex-wrap:nowrap;width:100%;min-width:0;height:42px;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;overscroll-behavior-x:contain}.history span{display:flex;align-items:center;justify-content:center;flex:0 0 32px;width:32px;height:32px;border-radius:4px;font-weight:bold;white-space:nowrap}.history span.latest{outline:2px solid #f9ca67;outline-offset:-2px}.tableboard{position:relative;padding:0}.overlay{position:absolute;inset:0;pointer-events:none;z-index:2}.simchip{position:absolute;transform:translate(-50%,-50%);pointer-events:none;display:grid;place-items:center;min-width:20px;height:20px;padding:0 3px;border:2px dashed #fff4bf;border-radius:50%;background:#f0c44f;color:#16202a;font:bold 11px system-ui;box-shadow:0 1px 3px #0009;white-space:nowrap}.boardnote{font-size:12px;margin:6px 0}.chiplegend{display:inline-block;border-radius:50%;padding:2px 5px;color:#16202a;background:#f0c44f;font-weight:bold}.chiplegend.c1{background:#76d5ef}.actions{display:flex;gap:5px;flex-wrap:wrap}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}.stats b{display:block;font-size:20px}.scroll{max-height:180px;overflow:auto}.chip{display:inline-block;padding:3px 6px;margin:2px;background:#344859;border-radius:4px}summary{cursor:pointer}#status{color:#ffd477}button:disabled{opacity:.4}[hidden]{display:none!important}section{padding:6px;margin:5px 0}main{padding:6px}#work>section:first-child label{display:inline-flex;align-items:center;gap:5px;margin:2px 0}#work>section:first-child select{padding:4px}#work>section:first-child b{font-size:13px}#work>section:first-child{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px}.keys button{height:32px}.stats{grid-template-columns:repeat(4,1fr)}.stats small{font-size:10px}main:has(#work:not([hidden])) h1{display:block}#work>section:first-child{justify-content:space-between}</style></head><body><main><h1>RULETERO S+ V1.1.1</h1><section id="setup"><h2>Configuración de sesión</h2><label>Rueda <select id="mode"><option value="US">Americana (38)</option><option value="EU">Europea (37)</option></select></label><label>Identificación de máquina <input id="machine" maxlength="80" placeholder="Ej. R1-Bar"></label><label>Umbral C2 <select id="threshold"><option value="0.04">4 %</option><option value="0.03">3 %</option><option value="0.02" selected>2 %</option><option value="0.01">1 %</option></select></label><button id="start">Iniciar sesión</button></section><div id="work" hidden><section><b>C2 solo a pleno · F3</b><div id="status" hidden></div><label><select aria-label="Umbral C2" id="view"><option value="0.04">4 %</option><option value="0.03">3 %</option><option value="0.02" selected>2 %</option><option value="0.01">1 %</option></select></label></section><section><div class="tableboard" id="tableboard"><div class="keys" id="keys"></div><div class="overlay" id="overlay" aria-hidden="true"></div></div><div id="pendingList" class="boardnote" aria-live="polite"></div><div class="actions"><button id="undo">↶ Deshacer</button><button id="reset">Nueva sesión</button></div></section><section><div class="history" id="history" tabindex="0" role="region" aria-label="Historial de giros, del más reciente al más antiguo"></div></section><section><b>Caja simulada F3</b><div class="stats" id="ledger"></div><details><summary>Auditoría</summary><div id="engines"></div><div class="scroll" id="ops"></div></details></section><details><summary>Archivos</summary><div class="actions"><button id="csv">CSV números</button><button id="json">JSON respaldo</button><button id="tech">CSV técnico</button><button id="import">Importar respaldo</button><input type="file" id="file" accept=".json,.csv" hidden></div></details></div><p class="muted" style="font-size:12px">Sin conexión a casinos. Sin dinero real. Las ausencias no aumentan por sí mismas la probabilidad del siguiente resultado bajo RNG.</p></main><script type="module" src="app.js"></script></body></html>
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101820">
+<title>RULETERO S+ V1.1.2</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon-192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101820;color:#f1f5f7;font:15px system-ui}
+main{max-width:520px;margin:auto;padding:8px}
+h1{font-size:19px;margin:4px 0 8px}
+section,details{background:#1c2935;padding:8px;border-radius:8px;margin:6px 0}
+button,input,select{font:inherit;color:inherit;background:#263746;border:1px solid #566978;border-radius:5px;padding:6px}
+button{min-height:36px;cursor:pointer}
+label{display:block;margin:8px 0}
+[hidden]{display:none!important}
+.red{background:#a82332}.black{background:#242931}.green{background:#08764e}
+#history{display:flex;gap:3px;overflow-x:auto;padding:4px 2px}
+#history span{padding:4px;border-radius:4px;min-width:29px;text-align:center;font-weight:bold}
+#history span:first-child{outline:2px solid #ffd477}
+#wheel{width:min(100%,340px);aspect-ratio:1;margin:auto;position:relative;border-radius:50%;
+background:radial-gradient(circle,#192833 0 55%,#314859 55% 80%,#263746 80%)}
+.pocket{position:absolute;transform:translate(-50%,-50%);border-radius:4px;min-width:17px;text-align:center;font-size:11px;line-height:16px}
+.pocket b{display:block;background:#ffe084;color:#16202a;border-radius:3px;font-size:10px;line-height:13px}
+#total{position:absolute;inset:32%;display:grid;place-content:center;text-align:center;pointer-events:none;font-size:14px}
+#keys{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
+#keys button{font-weight:700}
+#entry{min-height:25px;text-align:center;font-weight:700}
+#bets{margin:6px 0;padding-left:20px}
+#status{color:#ffd477;margin:4px 0}
+.actions{display:flex;gap:5px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<main>
+<h1>RULETERO S+ V1.1.2</h1>
+<section id="setup">
+<form id="start">
+<label>Rueda <select id="mode"><option value="US">Americana</option><option value="EU">Europea</option></select></label>
+<label>Máquina <input id="machine" maxlength="80" required placeholder="Ej. R1-Bar"></label>
+<button>Iniciar sesión</button>
+</form>
+</section>
+<div id="status" role="status"></div>
+<div id="work" hidden>
+<section id="history" tabindex="0" aria-label="Historial, último número primero"></section>
+<section aria-label="Fichas por casilla">
+<div id="wheel"><div id="total" aria-live="polite"></div></div>
+<ul id="bets"></ul>
+<div id="summary"></div>
+</section>
+<section>
+<div id="entry" aria-live="polite"></div>
+<div id="keys"></div>
+</section>
+</div>
+<details>
+<summary>Sesión y respaldo</summary>
+<div class="actions">
+<button id="undo">Deshacer giro</button><button id="save">Guardar JSON</button>
+<button id="import">Importar JSON</button><button id="reset">Nueva sesión</button>
+<input type="file" id="file" accept=".json,application/json" hidden>
+</div>
+</details>
+</main>
+<script type="module" src="./app.js"></script>
+</body>
+</html>
