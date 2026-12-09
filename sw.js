@@ -1,9 +1,9 @@
-const CACHE = 'ruletero-s-plus-v1.1.2-003';
+const CACHE = 'ruletero-s-plus-v1.1.2-004';
 const FILES = ['./', './index.html', './app.js?revision=pano-003', './ausencias.mjs',
   './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES.map(url => new Request(url, {cache: 'reload'})))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys

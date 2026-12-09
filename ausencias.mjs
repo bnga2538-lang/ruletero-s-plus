@@ -16,7 +16,7 @@ sectorWindow(wheelOrder[mode],6).forEach((nums,i)=>add('Sectores','R'+(i+1),nums
 return out;}
 
 export const limits = Object.freeze({
-  Color: 4, 'Par/impar': 4, 'Pasa/falta': 4, Docenas: 9, Columnas: 9,
+  Color: 7, 'Par/impar': 7, 'Pasa/falta': 7, Docenas: 9, Columnas: 9,
   Sectores: 37, Cuadros: 58,
 });
 export const MAX_SPINS = 10;
