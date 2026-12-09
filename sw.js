@@ -1,5 +1,5 @@
-const CACHE = 'ruletero-s-plus-v1.1.2-002';
-const FILES = ['./', './index.html', './app.js', './ausencias.mjs',
+const CACHE = 'ruletero-s-plus-v1.1.2-003';
+const FILES = ['./', './index.html', './app.js?revision=pano-003', './ausencias.mjs',
   './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
@@ -13,13 +13,18 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET' || !event.request.url.startsWith(self.registration.scope)) return;
   event.respondWith(caches.open(CACHE).then(async cache => {
+    if (event.request.mode === 'navigate') {
+      try {
+        const response = await fetch(event.request, {cache: 'no-store'});
+        if (response.ok) return response;
+      } catch {
+        // Use the installed page while offline.
+      }
+      const installed = await cache.match('./index.html');
+      return installed || Response.error();
+    }
     const cached = await cache.match(event.request);
     if (cached) return cached;
-    try {
-      return await fetch(event.request);
-    } catch (error) {
-      if (event.request.mode === 'navigate') return cache.match('./index.html');
-      throw error;
-    }
+    return fetch(event.request);
   }));
 });
